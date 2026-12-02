@@ -14,6 +14,11 @@ const formBarLabel = document.querySelector('#form-bar-label');
 const formSubmit = document.querySelector('#form-submit');
 const formCancel = document.querySelector('#form-cancel');
 const updateProductId = document.querySelector('#update-id');
+const searchForm = document.querySelector('#search-form');
+const searchInput = document.querySelector('#search-id');
+const searchClear = document.querySelector('#search-clear');
+
+let searchId = null; // null = mostra todos
 
 // inclinação de cada card (repete em ciclo, então funciona com qualquer quantidade)
 const ROTATIONS = ['1deg', '-1.2deg', '0.6deg', '-0.8deg', '1.4deg', '-0.5deg'];
@@ -140,7 +145,7 @@ async function fetchProducts() {
   try {
     const products = await request(API_URL);
 
-    updateStats(products, 'ONLINE');
+    updateStats(products, 'ONLINE'); // estatísticas continuam sendo do inventário todo
 
     if (!products.length) {
       showState('empty', 'NO_PRODUCTS', 'nenhum produto cadastrado — use o formulário Add Product.');
@@ -148,10 +153,20 @@ async function fetchProducts() {
       return;
     }
 
+    // se há busca ativa, mostra só o produto com aquele id
+    const matches = (product) => !searchId || String(product.id) === searchId;
+
+    if (!products.some(matches)) {
+      showState('empty', 'NOT_FOUND', `nenhum produto com id ${searchId}.`);
+      knownIds = new Set(products.map(p => String(p.id)));
+      return;
+    }
+
     productList.innerHTML = '';
     products.forEach((product, i) => {
+      if (!matches(product)) return;
       const isNew = knownIds !== null && !knownIds.has(String(product.id));
-      productList.appendChild(createCard(product, i, isNew));
+      productList.appendChild(createCard(product, i, isNew)); // i original mantém o código do card
     });
     knownIds = new Set(products.map(p => String(p.id)));
   } catch (err) {
@@ -160,7 +175,6 @@ async function fetchProducts() {
     showState('error', 'CONNECTION_LOST', 'não foi possível conectar ao servidor.');
   }
 }
-
 // ---------- remover (anima a saída e depois recarrega) ----------
 async function removeCard(id, card) {
   card.classList.add('is-leaving');
@@ -230,6 +244,21 @@ function stopEditing() {
 }
 
 formCancel.addEventListener('click', stopEditing);
+
+// ---------- busca por ID ----------
+searchForm.addEventListener('submit', event => {
+  event.preventDefault();
+  searchId = searchInput.value.trim();
+  searchClear.hidden = false;
+  fetchProducts();
+});
+
+searchClear.addEventListener('click', () => {
+  searchId = null;
+  searchForm.reset();
+  searchClear.hidden = true;
+  fetchProducts();
+});
 
 // ---------- envio do formulário (Add ou Update) ----------
 productForm.addEventListener('submit', async event => {
